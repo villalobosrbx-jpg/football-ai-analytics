@@ -516,3 +516,5 @@
   .two-col > *, .analysis-layout > *, .dashboard-grid > *, .stack > * { min-width: 0; }
   .stack { grid-template-columns: minmax(0, 1fr); }
 }
+.verdict { display: inline-block; padding: 1px 6px; border-radius: 4px; border: 1px solid hsl(var(--border)); color: hsl(var(--muted-foreground)); font-size: 10px; line-height: 1.5; }
+.verdict.good { color: hsl(var(--primary)); border-color: hsl(var(--primary) / .5); }

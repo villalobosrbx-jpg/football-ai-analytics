@@ -6,6 +6,13 @@ import {
   type FootballMatch,
 } from "@workspace/db";
 import { logger } from "../lib/logger";
+import {
+  missingWarning,
+  parseCsv,
+  toMatches,
+  validateSeason,
+  type CsvMatch,
+} from "./validate";
 
 // Add leagues here (football-data.co.uk code and football-data.org code).
 export const LEAGUE = {
@@ -27,122 +34,113 @@ export function seasons(now = new Date()): string[] {
   return out;
 }
 
-function parseCsv(text: string): Record<string, string>[] {
-  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
-  const split = (line: string) => {
-    const cells: string[] = [];
-    let cell = "";
-    let quoted = false;
-    for (let i = 0; i < line.length; i++) {
-      const c = line[i];
-      if (c === '"') {
-        if (quoted && line[i + 1] === '"') {
-          cell += '"';
-          i++;
-        } else quoted = !quoted;
-      } else if (c === "," && !quoted) {
-        cells.push(cell);
-        cell = "";
-      } else cell += c;
-    }
-    cells.push(cell);
-    return cells;
+const STATS = [
+  "halfHomeGoals", "halfAwayGoals", "homeShots", "awayShots",
+  "homeShotsOnTarget", "awayShotsOnTarget", "homeCorners", "awayCorners",
+  "homeYellowCards", "awayYellowCards", "homeRedCards", "awayRedCards",
+  "homeXg", "awayXg", "kickoff", "avgCloseHome", "avgCloseDraw",
+  "avgCloseAway", "avgCloseOver25", "avgCloseUnder25",
+] as const;
+const ALWAYS = [
+  "source", "sourceUpdatedAt", "matchDate", "homeGoals", "awayGoals",
+] as const;
+// Bump to re-import every season once (new CSV columns).
+const IMPORT_VERSION = 2;
+
+async function downloadCsv(season: string) {
+  const url = `https://www.football-data.co.uk/mmz4281/${season}/${LEAGUE.csvCode}.csv`;
+  const res = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+  if (!res.ok) throw new Error(`HTTP ${res.status} al descargar ${url}`);
+  const modified = res.headers.get("last-modified");
+  return {
+    text: await res.text(),
+    updatedAt: modified ? new Date(modified) : new Date(),
   };
-  const header = split(lines[0] ?? "");
-  if (!header.includes("HomeTeam") || !header.includes("FTHG"))
-    throw new Error("La descarga no es un CSV de resultados válido.");
-  return lines
-    .slice(1)
-    .filter((l) => l.trim())
-    .map((l) => {
-      const cells = split(l);
-      return Object.fromEntries(header.map((h, i) => [h, cells[i] ?? ""]));
-    });
 }
 
-const num = (v: string | undefined) => {
-  if (v == null || v.trim() === "") return null;
-  const n = Number(v);
-  return Number.isFinite(n) ? n : null;
-};
+/** Validates against what is stored and upserts. Never deletes rows. */
+async function writeSeason(season: string, matches: CsvMatch[]) {
+  return db.transaction(async (tx) => {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtext(${`${LEAGUE.csvCode}-${season}`}))`,
+    );
+    const stored = await tx
+      .select({ key: footballMatchesTable.externalKey })
+      .from(footballMatchesTable)
+      .where(
+        and(
+          eq(footballMatchesTable.league, LEAGUE.name),
+          eq(footballMatchesTable.season, season),
+        ),
+      );
+    validateSeason(matches, season, stored.length);
+    const column = (name: string) =>
+      sql.identifier(
+        footballMatchesTable[name as keyof CsvMatch].name,
+      );
+    const set = Object.fromEntries([
+      ...ALWAYS.map((c) => [c, sql`excluded.${column(c)}`]),
+      // A value that disappears from the CSV does not erase the stored one.
+      ...STATS.map((c) => [
+        c,
+        sql`coalesce(excluded.${column(c)}, ${footballMatchesTable[c]})`,
+      ]),
+    ]);
+    await tx
+      .insert(footballMatchesTable)
+      .values(matches)
+      .onConflictDoUpdate({ target: footballMatchesTable.externalKey, set });
+    const warning = missingWarning(
+      stored.map((r) => r.key),
+      matches,
+    );
+    const added = matches.filter(
+      (m) => !stored.some((r) => r.key === m.externalKey),
+    ).length;
+    return { warning, total: stored.length + added };
+  });
+}
 
-async function importSeason(season: string) {
+export async function importSeason(
+  season: string,
+  { download = downloadCsv, recordStatus = saveStatus } = {},
+) {
   const attemptedAt = new Date();
   try {
-    const url = `https://www.football-data.co.uk/mmz4281/${season}/${LEAGUE.csvCode}.csv`;
-    const res = await fetch(url, { signal: AbortSignal.timeout(30_000) });
-    if (!res.ok) throw new Error(`HTTP ${res.status} al descargar ${url}`);
-    const modified = res.headers.get("last-modified");
-    const updatedAt = modified ? new Date(modified) : attemptedAt;
-    const rows = parseCsv(await res.text()).flatMap((r) => {
-      const [d, m, y] = (r.Date ?? "").split("/");
-      if (!d || !m || !y || !r.HomeTeam || !r.AwayTeam) return [];
-      const date = `${y.length === 2 ? `20${y}` : y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
-      return [
-        {
-          externalKey: `${LEAGUE.csvCode}|${season}|${r.HomeTeam}|${r.AwayTeam}`,
-          league: LEAGUE.name,
-          season,
-          source: CSV_SOURCE,
-          sourceUpdatedAt: updatedAt,
-          matchDate: date,
-          kickoff: r.Time || null,
-          homeTeam: r.HomeTeam,
-          awayTeam: r.AwayTeam,
-          homeGoals: num(r.FTHG),
-          awayGoals: num(r.FTAG),
-          halfHomeGoals: num(r.HTHG),
-          halfAwayGoals: num(r.HTAG),
-          homeShots: num(r.HS),
-          awayShots: num(r.AS),
-          homeShotsOnTarget: num(r.HST),
-          awayShotsOnTarget: num(r.AST),
-          homeCorners: num(r.HC),
-          awayCorners: num(r.AC),
-          homeYellowCards: num(r.HY),
-          awayYellowCards: num(r.AY),
-          homeRedCards: num(r.HR),
-          awayRedCards: num(r.AR),
-          homeXg: num(r.HxG),
-          awayXg: num(r.AxG),
-        },
-      ];
-    });
-    if (!rows.length) throw new Error("El CSV no contiene partidos.");
-
-    // Replace the season atomically so source corrections are applied.
-    await db.transaction(async (tx) => {
-      await tx.execute(
-        sql`select pg_advisory_xact_lock(hashtext(${`${LEAGUE.csvCode}-${season}`}))`,
-      );
-      await tx
-        .delete(footballMatchesTable)
-        .where(
-          and(
-            eq(footballMatchesTable.league, LEAGUE.name),
-            eq(footballMatchesTable.season, season),
-          ),
-        );
-      await tx.insert(footballMatchesTable).values(rows);
-    });
-    await saveStatus(season, {
+    const { text, updatedAt } = await download(season);
+    const matches = toMatches(
+      parseCsv(text),
+      season,
+      LEAGUE,
+      CSV_SOURCE,
+      updatedAt,
+    );
+    const { warning, total } = await writeSeason(season, matches);
+    await recordStatus(season, {
       status: "ok",
       attemptedAt,
       dataUpdatedAt: updatedAt,
-      matchCount: rows.length,
+      matchCount: total,
       errorText: null,
+      warningText: warning,
+      importVersion: IMPORT_VERSION,
     });
     return {
       season,
       status: "ok",
-      imported: rows.length,
+      imported: matches.length,
       updatedAt: updatedAt.toISOString(),
       error: null,
+      warning,
     };
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    // Drizzle wraps database errors; keep the message short and readable.
+    const raw = err instanceof Error ? err.message : String(err);
+    const message = raw.startsWith("Failed query")
+      ? "Error al guardar en la base de datos."
+      : raw;
     logger.error({ err, season }, "CSV import failed");
-    await saveStatus(season, {
+    await recordStatus(season, {
       status: "error",
       attemptedAt,
       errorText: message,
@@ -153,6 +151,7 @@ async function importSeason(season: string) {
       imported: 0,
       updatedAt: null,
       error: message,
+      warning: null,
     };
   }
 }
@@ -204,6 +203,7 @@ export async function ensureData() {
     if (!row?.attemptedAt) return true;
     const age = Date.now() - row.attemptedAt.getTime();
     if (row.status !== "ok") return age > RETRY_MS;
+    if (row.importVersion !== IMPORT_VERSION) return true;
     return s === current && age > CURRENT_STALE_MS;
   });
   if (pending.length) await runImport(pending);
@@ -218,6 +218,7 @@ export async function refreshAll() {
       imported: r.matchCount,
       updatedAt: r.dataUpdatedAt?.toISOString() ?? null,
       error: r.errorText,
+      warning: r.warningText,
     }));
   }
   lastManual = Date.now();
@@ -226,7 +227,18 @@ export async function refreshAll() {
 }
 
 export function toRecord(m: FootballMatch) {
-  const { externalKey: _key, matchDate, sourceUpdatedAt, ...rest } = m;
+  const {
+    externalKey: _key,
+    matchDate,
+    sourceUpdatedAt,
+    // Market odds stay out of responses and model inputs; see oddsByMatch.
+    avgCloseHome: _h,
+    avgCloseDraw: _d,
+    avgCloseAway: _a,
+    avgCloseOver25: _o,
+    avgCloseUnder25: _u,
+    ...rest
+  } = m;
   return {
     ...rest,
     date: matchDate,
@@ -234,7 +246,7 @@ export function toRecord(m: FootballMatch) {
   };
 }
 
-export async function allMatches() {
+async function storedMatches() {
   await ensureData();
   const rows = await db
     .select()
@@ -243,8 +255,25 @@ export async function allMatches() {
     .orderBy(
       asc(footballMatchesTable.matchDate),
       asc(footballMatchesTable.kickoff),
+      asc(footballMatchesTable.homeTeam),
     );
-  return rows.map(toRecord);
+  return rows;
+}
+
+export async function allMatches() {
+  return (await storedMatches()).map(toRecord);
+}
+
+/** Matches with closing odds, only for the backtest benchmark rows. */
+export async function matchesWithOdds() {
+  return (await storedMatches()).map((m) => ({
+    ...toRecord(m),
+    avgCloseHome: m.avgCloseHome,
+    avgCloseDraw: m.avgCloseDraw,
+    avgCloseAway: m.avgCloseAway,
+    avgCloseOver25: m.avgCloseOver25,
+    avgCloseUnder25: m.avgCloseUnder25,
+  }));
 }
 
 export function latestUpdate(matches: { sourceUpdatedAt: string | null }[]) {

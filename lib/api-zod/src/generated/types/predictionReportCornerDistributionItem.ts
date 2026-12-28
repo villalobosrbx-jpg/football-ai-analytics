@@ -9,4 +9,6 @@
 export type PredictionReportCornerDistributionItem = {
   totalCorners: number;
   probability: number;
+  rangeLow?: number;
+  rangeHigh?: number;
 };

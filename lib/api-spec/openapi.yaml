@@ -297,10 +297,13 @@ components:
         overProbability: { type: number }
         underProbability: { type: number }
         sampleSize: { type: integer }
-        observedOver: { type: ["number", "null"] }
+        observedCount: { type: integer }
+        rangeLow: { type: number }
+        rangeHigh: { type: number }
+        validation: { type: string }
     TeamStatisticsResponse:
       type: object
-      required: [team, window, venue, matchesUsed, form, cornersForAverage, cornersAgainstAverage, totalCornerTrend, cornerThresholds, h2h, unavailableMetrics, league, dataSource, dataUpdatedAt, confidence, cornerModel, cornerSeries, cornerHistogram, cornerSplits, averages, factors, limitations]
+      required: [team, window, venue, matchesUsed, form, cornersForAverage, cornersAgainstAverage, totalCornerTrend, cornerThresholds, h2h, unavailableMetrics, league, dataSource, dataUpdatedAt, recentSample, effectiveMatches, cornerModel, cornerSeries, cornerHistogram, cornerSplits, averages, factors, limitations]
       properties:
         team: { type: string }
         window: { type: integer }
@@ -318,7 +321,8 @@ components:
         league: { type: string }
         dataSource: { type: string }
         dataUpdatedAt: { type: ["string", "null"] }
-        confidence: { type: string }
+        recentSample: { type: string }
+        effectiveMatches: { type: number }
         cornerModel: { type: string }
         factors:
           type: array
@@ -381,13 +385,17 @@ components:
         awayTeam: { type: string, minLength: 1 }
     MarketPrediction:
       type: object
-      required: [market, selection, probability, confidence, matchesUsed, evidence, factors, limitations]
+      required: [market, selection, probability, recentSample, matchesUsed, evidence, factors, limitations]
       properties:
         market: { type: string }
         selection: { type: string }
         probability: { type: number, minimum: 0, maximum: 1 }
-        confidence: { type: string }
+        recentSample: { type: string }
         matchesUsed: { type: integer }
+        effectiveMatches: { type: number }
+        rangeLow: { type: ["number", "null"] }
+        rangeHigh: { type: ["number", "null"] }
+        validation: { type: string }
         evidence:
           type: array
           items: { type: string }
@@ -409,6 +417,7 @@ components:
         league: { type: string }
         dataUpdatedAt: { type: ["string", "null"] }
         matchesUsed: { type: integer }
+        effectiveMatches: { type: number }
         expectedHomeGoals: { type: number }
         expectedAwayGoals: { type: number }
         countProjections:
@@ -438,6 +447,8 @@ components:
             properties:
               totalCorners: { type: integer }
               probability: { type: number }
+              rangeLow: { type: number }
+              rangeHigh: { type: number }
         unavailableMetrics:
           type: array
           items: { type: string }
@@ -474,18 +485,35 @@ components:
           items: { $ref: "#/components/schemas/SavedPrediction" }
     CalibrationBin:
       type: object
-      required: [range, predicted, observed, count]
+      required: [range, predicted, observed, observedCount, count]
       properties:
         range: { type: string }
         predicted: { type: number }
         observed: { type: number }
+        observedCount: { type: integer }
         count: { type: integer }
     BacktestMetric:
       type: object
-      required: [market, brierScore, logLoss, sampleSize, calibration, referenceBrier]
+      required: [market, brierScore, logLoss, sampleSize, calibration, referenceBrier, referenceLogLoss, verdict, ciLow, ciHigh, periods]
       properties:
         market: { type: string }
         referenceBrier: { type: ["number", "null"] }
+        referenceLogLoss: { type: ["number", "null"] }
+        verdict: { type: ["string", "null"] }
+        ciLow: { type: ["number", "null"] }
+        ciHigh: { type: ["number", "null"] }
+        periods:
+          type: array
+          items:
+            type: object
+            required: [label, sampleSize, brierScore, referenceBrier, logLoss, referenceLogLoss]
+            properties:
+              label: { type: string }
+              sampleSize: { type: integer }
+              brierScore: { type: number }
+              referenceBrier: { type: number }
+              logLoss: { type: number }
+              referenceLogLoss: { type: number }
         brierScore: { type: ["number", "null"] }
         logLoss: { type: ["number", "null"] }
         sampleSize: { type: integer }
@@ -505,13 +533,14 @@ components:
         note: { type: string }
     SeasonImport:
       type: object
-      required: [season, status, imported, updatedAt, error]
+      required: [season, status, imported, updatedAt, error, warning]
       properties:
         season: { type: string }
         status: { type: string }
         imported: { type: integer }
         updatedAt: { type: ["string", "null"], format: date-time }
         error: { type: ["string", "null"] }
+        warning: { type: ["string", "null"] }
     RefreshResponse:
       type: object
       required: [results]

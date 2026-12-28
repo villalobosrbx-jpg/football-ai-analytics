@@ -9,7 +9,6 @@ import {
 } from "@workspace/api-zod";
 import {
   allMatches,
-  CSV_SOURCE,
   ensureData,
   fixtures,
   latestUpdate,
@@ -19,6 +18,7 @@ import {
   sourceRows,
 } from "../football/data";
 import { ModelError, runModel } from "../football/python";
+import { getBacktest, marketSkill } from "../football/backtest";
 
 // Responses are built to match openapi.yaml; Zod response schemas are not
 // applied because they would coerce the date strings into Date objects.
@@ -66,8 +66,10 @@ router.get("/football/bootstrap", async (_req, res): Promise<void> => {
     matches: r.matchCount,
     message:
       r.status === "ok"
-        ? "CSV importado"
-        : `Error de descarga: ${r.errorText ?? "desconocido"}${r.matchCount ? " (se muestran los datos anteriores)" : ""}`,
+        ? r.warningText
+          ? `Aviso: ${r.warningText}`
+          : "CSV importado"
+        : `Falló la importación: ${r.errorText ?? "desconocido"}${r.matchCount ? " (se muestran los datos anteriores)" : ""}`,
   }));
   sources.push({
     league: LEAGUE.name,
@@ -141,6 +143,7 @@ router.get("/football/team-statistics", async (req, res): Promise<void> => {
 async function analyze(homeTeam: string, awayTeam: string): Promise<Report> {
   const matches = await allMatches();
   return (await runModel("analyze", {
+    skill: await marketSkill(),
     matches,
     homeTeam,
     awayTeam,
@@ -245,6 +248,8 @@ function toSaved(
     createdAt: row.createdAt.toISOString(),
     markets: report.markets.map((mk) => ({
       ...mk,
+      // Reports saved before the rename stored this as "confidence".
+      recentSample: mk["recentSample"] ?? mk["confidence"],
       occurred: match ? occurred(mk, match) : null,
     })),
     matchedResult: match
@@ -286,19 +291,8 @@ router.post("/football/predictions", async (req, res): Promise<void> => {
   res.status(201).json(toSaved(row!, []));
 });
 
-let backtestCache: { key: string; value: Promise<unknown> } | null = null;
-
 router.get("/football/backtest", async (_req, res): Promise<void> => {
-  const matches = await allMatches();
-  const key = `${matches.length}|${latestUpdate(matches)}`;
-  if (backtestCache?.key !== key) {
-    const value = runModel("backtest", { matches, source: CSV_SOURCE });
-    backtestCache = { key, value };
-    value.catch(() => {
-      backtestCache = null;
-    });
-  }
-  res.json(await backtestCache.value);
+  res.json(await getBacktest());
 });
 
 router.post("/football/refresh", async (_req, res): Promise<void> => {
@@ -323,7 +317,9 @@ router.use(
   },
 );
 
-// Warm the import on startup; requests also refresh lazily.
-ensureData().catch(() => {});
+// Warm the import and the validation on startup; requests also refresh lazily.
+ensureData()
+  .then(getBacktest)
+  .catch(() => {});
 
 export default router;

@@ -5,12 +5,22 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { BacktestMetricPeriodsItem } from './backtestMetricPeriodsItem';
 import type { CalibrationBin } from './calibrationBin';
 
 export interface BacktestMetric {
   market: string;
   /** @nullable */
   referenceBrier: number | null;
+  /** @nullable */
+  referenceLogLoss: number | null;
+  /** @nullable */
+  verdict: string | null;
+  /** @nullable */
+  ciLow: number | null;
+  /** @nullable */
+  ciHigh: number | null;
+  periods: BacktestMetricPeriodsItem[];
   /** @nullable */
   brierScore: number | null;
   /** @nullable */

@@ -113,8 +113,10 @@ export interface CornerThreshold {
   overProbability: number;
   underProbability: number;
   sampleSize: number;
-  /** @nullable */
-  observedOver?: number | null;
+  observedCount?: number;
+  rangeLow?: number;
+  rangeHigh?: number;
+  validation?: string;
 }
 
 export type TeamStatisticsResponseCornerSeriesItem = {
@@ -166,7 +168,8 @@ export interface TeamStatisticsResponse {
   dataSource: string;
   /** @nullable */
   dataUpdatedAt: string | null;
-  confidence: string;
+  recentSample: string;
+  effectiveMatches: number;
   cornerModel: string;
   factors: string[];
   limitations: string[];
@@ -193,8 +196,14 @@ export interface MarketPrediction {
      * @maximum 1
      */
   probability: number;
-  confidence: string;
+  recentSample: string;
   matchesUsed: number;
+  effectiveMatches?: number;
+  /** @nullable */
+  rangeLow?: number | null;
+  /** @nullable */
+  rangeHigh?: number | null;
+  validation?: string;
   evidence: string[];
   factors: string[];
   limitations: string[];
@@ -221,6 +230,8 @@ export type PredictionReportCountProjections = {
 export type PredictionReportCornerDistributionItem = {
   totalCorners: number;
   probability: number;
+  rangeLow?: number;
+  rangeHigh?: number;
 };
 
 export interface PredictionReport {
@@ -232,6 +243,7 @@ export interface PredictionReport {
   /** @nullable */
   dataUpdatedAt: string | null;
   matchesUsed: number;
+  effectiveMatches?: number;
   expectedHomeGoals: number;
   expectedAwayGoals: number;
   countProjections: PredictionReportCountProjections;
@@ -274,13 +286,32 @@ export interface CalibrationBin {
   range: string;
   predicted: number;
   observed: number;
+  observedCount: number;
   count: number;
 }
+
+export type BacktestMetricPeriodsItem = {
+  label: string;
+  sampleSize: number;
+  brierScore: number;
+  referenceBrier: number;
+  logLoss: number;
+  referenceLogLoss: number;
+};
 
 export interface BacktestMetric {
   market: string;
   /** @nullable */
   referenceBrier: number | null;
+  /** @nullable */
+  referenceLogLoss: number | null;
+  /** @nullable */
+  verdict: string | null;
+  /** @nullable */
+  ciLow: number | null;
+  /** @nullable */
+  ciHigh: number | null;
+  periods: BacktestMetricPeriodsItem[];
   /** @nullable */
   brierScore: number | null;
   /** @nullable */
@@ -305,6 +336,8 @@ export interface SeasonImport {
   updatedAt: string | null;
   /** @nullable */
   error: string | null;
+  /** @nullable */
+  warning: string | null;
 }
 
 export interface RefreshResponse {

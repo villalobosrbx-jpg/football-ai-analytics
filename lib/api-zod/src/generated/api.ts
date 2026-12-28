@@ -195,12 +195,16 @@ export const GetFootballTeamStatisticsResponse = zod.object({
   "overProbability": zod.number(),
   "underProbability": zod.number(),
   "sampleSize": zod.int(),
-  "observedOver": zod.number().nullish()
+  "observedCount": zod.int().optional(),
+  "rangeLow": zod.number().optional(),
+  "rangeHigh": zod.number().optional(),
+  "validation": zod.string().optional()
 })),
   "league": zod.string(),
   "dataSource": zod.string(),
   "dataUpdatedAt": zod.string().nullable(),
-  "confidence": zod.string(),
+  "recentSample": zod.string(),
+  "effectiveMatches": zod.number(),
   "cornerModel": zod.string(),
   "factors": zod.array(zod.string()),
   "limitations": zod.array(zod.string()),
@@ -287,6 +291,7 @@ export const AnalyzeFootballMatchResponse = zod.object({
   "league": zod.string(),
   "dataUpdatedAt": zod.string().nullable(),
   "matchesUsed": zod.int(),
+  "effectiveMatches": zod.number().optional(),
   "expectedHomeGoals": zod.number(),
   "expectedAwayGoals": zod.number(),
   "countProjections": zod.object({
@@ -302,8 +307,12 @@ export const AnalyzeFootballMatchResponse = zod.object({
   "market": zod.string(),
   "selection": zod.string(),
   "probability": zod.number().min(analyzeFootballMatchResponseMarketsItemProbabilityMin).max(analyzeFootballMatchResponseMarketsItemProbabilityMax),
-  "confidence": zod.string(),
+  "recentSample": zod.string(),
   "matchesUsed": zod.int(),
+  "effectiveMatches": zod.number().optional(),
+  "rangeLow": zod.number().nullish(),
+  "rangeHigh": zod.number().nullish(),
+  "validation": zod.string().optional(),
   "evidence": zod.array(zod.string()),
   "factors": zod.array(zod.string()),
   "limitations": zod.array(zod.string()),
@@ -312,7 +321,9 @@ export const AnalyzeFootballMatchResponse = zod.object({
   "goalGrid": zod.array(zod.array(zod.number())),
   "cornerDistribution": zod.array(zod.object({
   "totalCorners": zod.int(),
-  "probability": zod.number()
+  "probability": zod.number(),
+  "rangeLow": zod.number().optional(),
+  "rangeHigh": zod.number().optional()
 })),
   "unavailableMetrics": zod.array(zod.string()),
   "modelNotes": zod.array(zod.string())
@@ -340,8 +351,12 @@ export const ListSavedPredictionsResponse = zod.object({
   "market": zod.string(),
   "selection": zod.string(),
   "probability": zod.number().min(listSavedPredictionsResponseItemsItemMarketsItemProbabilityMin).max(listSavedPredictionsResponseItemsItemMarketsItemProbabilityMax),
-  "confidence": zod.string(),
+  "recentSample": zod.string(),
   "matchesUsed": zod.int(),
+  "effectiveMatches": zod.number().optional(),
+  "rangeLow": zod.number().nullish(),
+  "rangeHigh": zod.number().nullish(),
+  "validation": zod.string().optional(),
   "evidence": zod.array(zod.string()),
   "factors": zod.array(zod.string()),
   "limitations": zod.array(zod.string()),
@@ -388,8 +403,12 @@ export const SaveFootballPredictionResponse = zod.object({
   "market": zod.string(),
   "selection": zod.string(),
   "probability": zod.number().min(saveFootballPredictionResponseMarketsItemProbabilityMin).max(saveFootballPredictionResponseMarketsItemProbabilityMax),
-  "confidence": zod.string(),
+  "recentSample": zod.string(),
   "matchesUsed": zod.int(),
+  "effectiveMatches": zod.number().optional(),
+  "rangeLow": zod.number().nullish(),
+  "rangeHigh": zod.number().nullish(),
+  "validation": zod.string().optional(),
   "evidence": zod.array(zod.string()),
   "factors": zod.array(zod.string()),
   "limitations": zod.array(zod.string()),
@@ -414,6 +433,18 @@ export const GetFootballBacktestResponse = zod.object({
   "metrics": zod.array(zod.object({
   "market": zod.string(),
   "referenceBrier": zod.number().nullable(),
+  "referenceLogLoss": zod.number().nullable(),
+  "verdict": zod.string().nullable(),
+  "ciLow": zod.number().nullable(),
+  "ciHigh": zod.number().nullable(),
+  "periods": zod.array(zod.object({
+  "label": zod.string(),
+  "sampleSize": zod.int(),
+  "brierScore": zod.number(),
+  "referenceBrier": zod.number(),
+  "logLoss": zod.number(),
+  "referenceLogLoss": zod.number()
+})),
   "brierScore": zod.number().nullable(),
   "logLoss": zod.number().nullable(),
   "sampleSize": zod.int(),
@@ -421,6 +452,7 @@ export const GetFootballBacktestResponse = zod.object({
   "range": zod.string(),
   "predicted": zod.number(),
   "observed": zod.number(),
+  "observedCount": zod.int(),
   "count": zod.int()
 }))
 })),
@@ -437,7 +469,8 @@ export const RefreshFootballDataResponse = zod.object({
   "status": zod.string(),
   "imported": zod.int(),
   "updatedAt": zod.coerce.date().nullable(),
-  "error": zod.string().nullable()
+  "error": zod.string().nullable(),
+  "warning": zod.string().nullable()
 }))
 })
 

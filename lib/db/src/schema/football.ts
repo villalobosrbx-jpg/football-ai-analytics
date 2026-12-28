@@ -42,6 +42,11 @@ export const footballMatchesTable = pgTable(
     awayRedCards: integer("away_red_cards"),
     homeXg: doublePrecision("home_xg"),
     awayXg: doublePrecision("away_xg"),
+    avgCloseHome: doublePrecision("avg_close_home"),
+    avgCloseDraw: doublePrecision("avg_close_draw"),
+    avgCloseAway: doublePrecision("avg_close_away"),
+    avgCloseOver25: doublePrecision("avg_close_over25"),
+    avgCloseUnder25: doublePrecision("avg_close_under25"),
   },
   (table) => [
     uniqueIndex("football_matches_external_key_idx").on(table.externalKey),
@@ -63,6 +68,9 @@ export const footballDataSourcesTable = pgTable(
     dataUpdatedAt: timestamp("data_updated_at", { withTimezone: true }),
     matchCount: integer("match_count").notNull().default(0),
     errorText: text("error_text"),
+    warningText: text("warning_text"),
+    importVersion: integer("import_version"),
+    backtest: jsonb("backtest").$type<{ key: string; value: unknown }>(),
   },
   (table) => [
     uniqueIndex("football_data_sources_league_season_idx").on(

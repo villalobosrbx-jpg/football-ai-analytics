@@ -110,6 +110,16 @@ function Shell({ children }: { children: React.ReactNode }) {
   </div>;
 }
 
+function ImportOutcome({ results }: { results: { season: string; status: string; error: string | null; warning: string | null }[] }) {
+  const failed = results.filter(r => r.status !== 'ok');
+  const warned = results.filter(r => r.warning);
+  return <div style={{ marginBottom: 16, display: 'grid', gap: 8 }}>
+    {failed.length ? <div className="alert" role="alert" data-testid="status-import-failed"><AlertCircle size={16} /><div><strong>La importación no se completó.</strong>{failed.map(r => <div key={r.season}>Temporada {r.season}: {r.error ?? 'sin detalle'}</div>)}<div>Los datos guardados no se borraron.</div></div></div>
+      : <div className="info-box" data-testid="status-import-success"><Check size={14} style={{ verticalAlign: 'middle', marginRight: 6 }} /> Importación completada en todas las temporadas.</div>}
+    {warned.map(r => <div className="info-box" key={r.season} data-testid={`status-import-warning-${r.season}`}>Aviso {r.season}: {r.warning}</div>)}
+  </div>;
+}
+
 function Dashboard() {
   const queryClient = useQueryClient();
   const bootstrap = useGetFootballBootstrap();
@@ -125,7 +135,8 @@ function Dashboard() {
   return <div className="page">
     <PageHeader eyebrow="Panel de temporada · Premier League" title="Centro de análisis" description="Resultados documentados, estado de fuentes y próximos encuentros disponibles." action={<button onClick={importData} disabled={refresh.isPending} className="btn btn-primary" data-testid="button-refresh-import"><RefreshCw size={14} className={refresh.isPending ? 'animate-spin' : ''} />{refresh.isPending ? 'Actualizando…' : 'Actualizar / importar'}</button>} />
     {refresh.isError && <div style={{ marginBottom: 16 }}><LoadError error={refresh.error} label="Error al importar datos" /></div>}
-    {refresh.isSuccess && <div className="info-box" style={{ marginBottom: 16 }} data-testid="status-import-success"><Check size={14} style={{ verticalAlign: 'middle', marginRight: 6 }} /> Importación completada. Se actualizará la información del panel.</div>}
+    {refresh.data && <ImportOutcome results={refresh.data.results} />}
+    {data?.sources.some(s => s.status === 'error') && !refresh.data && <div className="alert" role="alert" style={{ marginBottom: 16 }} data-testid="status-season-failed"><AlertCircle size={16} /><div><strong>Falló la importación:</strong> {data.sources.filter(s => s.status === 'error').map(s => s.source).join(', ')}. Se muestran los datos guardados.</div></div>}
     {bootstrap.isError && <div style={{ marginBottom: 16 }}><LoadError error={bootstrap.error} retry={() => bootstrap.refetch()} label="Error al descargar los datos del panel" /></div>}
     <div className="dashboard-grid">
       <div className="stack">
@@ -189,12 +200,25 @@ function MatchesPage() {
 function TeamOptions({ teams, value, onChange, testId, label }: { teams?: TeamRecord[]; value: string; onChange: (v: string) => void; testId: string; label: string }) {
   return <div className="field"><label>{label}</label><select className="control" value={value} onChange={e => onChange(e.target.value)} data-testid={testId}><option value="">Selecciona un equipo</option><optgroup label="Temporada actual">{teams?.filter(t => t.current).map(t => <option key={t.name} value={t.name}>{t.name}</option>)}</optgroup><optgroup label="Temporadas anteriores">{teams?.filter(t => !t.current).map(t => <option key={t.name} value={t.name}>{t.name}</option>)}</optgroup></select></div>;
 }
+/** Nunca muestra 0 % ni 100 %. */
+function pct(p: number, digits = 1) {
+  if (p < 0.001) return '<0,1 %';
+  if (p > 0.999) return '>99,9 %';
+  const value = p * 100;
+  const safe = digits === 0 && (value < 1 || value > 99) ? 1 : digits;
+  return `${value.toFixed(safe).replace('.', ',')} %`;
+}
+function Verdict({ text }: { text?: string | null }) {
+  const good = text?.startsWith('supera');
+  return <span className={`verdict ${good ? 'good' : ''}`}>{text ?? 'validación no disponible'}</span>;
+}
 function MarketCard({ market, index }: { market: PredictionReport['markets'][number]; index: number }) {
-  const pct = market.probability * 100;
   return <article className="market-card" data-testid={`card-market-${index}`}>
-    <div className="market-head"><span>{market.selection}</span><span className="confidence">confianza {market.confidence}</span></div>
-    <div className="probability">{pct.toFixed(1)}%</div><div className="meter"><span style={{ width: `${pct}%` }} /></div>
-    <div className="market-detail"><strong>{market.matchesUsed}</strong> partidos usados{market.occurred == null ? '' : market.occurred ? ' · Ocurrió' : ' · No ocurrió'}</div>
+    <div className="market-head"><span>{market.selection}</span><span className="confidence">muestra reciente: {market.recentSample}</span></div>
+    <div className="probability">{pct(market.probability)}</div><div className="meter"><span style={{ width: `${Math.min(99.9, market.probability * 100)}%` }} /></div>
+    <div className="market-detail" data-testid={`text-range-${index}`}>{market.rangeLow == null || market.rangeHigh == null ? 'Sin rango para este cálculo' : `Rango ${pct(market.rangeLow)} a ${pct(market.rangeHigh)}`}</div>
+    <div className="market-detail"><Verdict text={market.validation} /></div>
+    <div className="market-detail"><strong>{market.matchesUsed}</strong> partidos{market.effectiveMatches == null ? '' : ` · ${market.effectiveMatches.toFixed(1).replace('.', ',')} efectivos ponderados`}{market.occurred == null ? '' : market.occurred ? ' · Ocurrió' : ' · No ocurrió'}</div>
     <details className="market-detail"><summary data-testid={`toggle-market-${index}`}>Respaldo, factores y límites</summary>
       <p><strong>Respaldo</strong><br />{market.evidence.join(' ')}</p>
       <p><strong>Factores que pueden alterarla</strong><br />{market.factors.join(' ')}</p>
@@ -216,11 +240,11 @@ function PredictionReportView({ report, onSave, saving, saved }: { report: Predi
       <div className="eyebrow" style={{ color: '#a6d5b6' }}>Informe estadístico · {report.dataSource}</div>
       <div className="report-match">{report.homeTeam} <span style={{ color: '#9cb2a2', fontWeight: 400 }}>vs</span> {report.awayTeam}</div>
       <div className="report-stats"><div className="report-stat"><small>Goles esperados · local</small><strong>{Number.isFinite(report.expectedHomeGoals) ? report.expectedHomeGoals.toFixed(2) : '—'}</strong></div><div className="report-stat"><small>Goles esperados · visitante</small><strong>{Number.isFinite(report.expectedAwayGoals) ? report.expectedAwayGoals.toFixed(2) : '—'}</strong></div></div>
-      <div className="report-meta">{report.league} · {report.matchesUsed} partidos usados · Datos actualizados {prettyDate(report.dataUpdatedAt, true)} · Generado {prettyDate(report.generatedAt, true)}</div>
+      <div className="report-meta">{report.league} · {report.matchesUsed} partidos{report.effectiveMatches == null ? '' : ` (${report.effectiveMatches.toFixed(1)} efectivos ponderados)`} · Datos actualizados {prettyDate(report.dataUpdatedAt, true)} · Generado {prettyDate(report.generatedAt, true)}</div>
     </section>
     <section className="card card-pad"><div className="section-head"><div><h2 className="section-title">Lecturas del modelo</h2><div className="section-note">Estimaciones con incertidumbre; no son certezas ni recomendaciones</div></div><Gauge size={17} className="subtle" /></div>
       {report.markets.length ? <MarketGroups markets={report.markets} /> : <Empty title="Sin mercados en el informe" detail="El servidor no devolvió métricas de mercado." />}
-      <div className="disclaimer">Las probabilidades expresan una estimación del modelo a partir de la muestra y pueden no estar calibradas para este encuentro.</div>
+      <div className="disclaimer">Las probabilidades son estimaciones, no certezas. El rango muestra cuánto cambian al remuestrear los partidos de entrenamiento y no es una garantía. «Supera la media histórica» se refiere al conjunto de partidos evaluados, no a este encuentro.</div>
     </section>
     <section className="card card-pad" data-testid="panel-count-projections"><h2 className="section-title">Valores esperados por modelos de conteo</h2>
       <div className="stat-pair" style={{ marginTop: 12 }}>
@@ -230,7 +254,7 @@ function PredictionReportView({ report, onSave, saving, saved }: { report: Predi
         <div className="stat-cell"><span>Goles al descanso</span><strong>{report.countProjections.expectedHalfTimeHomeGoals?.toFixed(2) ?? '—'} / {report.countProjections.expectedHalfTimeAwayGoals?.toFixed(2) ?? '—'}</strong></div>
       </div></section>
     {report.unavailableMetrics?.length > 0 && <div className="info-box" data-testid="report-unavailable">Métricas no disponibles: {report.unavailableMetrics.join(', ')}. No se han inferido valores ausentes.</div>}
-    {report.cornerDistribution?.length > 0 && <section className="card card-pad"><div className="section-head"><div><h2 className="section-title">Distribución de córners</h2><div className="section-note">Selecciona una barra para inspeccionar el valor del modelo</div></div><Target size={17} className="subtle" /></div><div className="mini-bars" data-testid="chart-corner-distribution">{report.cornerDistribution.map((item, i) => <button className={`bar-row chart-row ${selectedCorner === item.totalCorners ? 'selected' : ''}`} key={`${item.totalCorners}-${i}`} onClick={() => setSelectedCorner(item.totalCorners)} aria-pressed={selectedCorner === item.totalCorners} title={`${item.totalCorners} córners: ${(item.probability * 100).toFixed(1)}%`} data-testid={`corner-distribution-${item.totalCorners}`}><span>{item.totalCorners} córners</span><span className="bar-track"><span className="bar-fill" style={{ width: `${Math.max(0, Math.min(100, item.probability * 100))}%` }} /></span><span style={{ textAlign: 'right' }}>{(item.probability * 100).toFixed(1)}%</span></button>)}</div>{selectedDistribution && <div className="chart-inspector" role="status" data-testid="text-selected-corner-probability">{selectedDistribution.totalCorners} córners <strong>{(selectedDistribution.probability * 100).toFixed(1)}%</strong> · probabilidad estimada por el modelo</div>}</section>}
+    {report.cornerDistribution?.length > 0 && <section className="card card-pad"><div className="section-head"><div><h2 className="section-title">Distribución de córners</h2><div className="section-note">Selecciona una barra para inspeccionar el valor del modelo</div></div><Target size={17} className="subtle" /></div><div className="mini-bars" data-testid="chart-corner-distribution">{report.cornerDistribution.map((item, i) => <button className={`bar-row chart-row ${selectedCorner === item.totalCorners ? 'selected' : ''}`} key={`${item.totalCorners}-${i}`} onClick={() => setSelectedCorner(item.totalCorners)} aria-pressed={selectedCorner === item.totalCorners} title={`${item.totalCorners} córners: ${pct(item.probability)}`} data-testid={`corner-distribution-${item.totalCorners}`}><span>{item.totalCorners} córners</span><span className="bar-track"><span className="bar-fill" style={{ width: `${Math.max(0, Math.min(100, item.probability * 100))}%` }} /></span><span style={{ textAlign: 'right' }}>{pct(item.probability)}</span></button>)}</div>{selectedDistribution && <div className="chart-inspector" role="status" data-testid="text-selected-corner-probability">{selectedDistribution.totalCorners} córners <strong>{pct(selectedDistribution.probability)}</strong> · estimación del modelo{selectedDistribution.rangeLow == null || selectedDistribution.rangeHigh == null ? '' : ` (rango ${pct(selectedDistribution.rangeLow)} a ${pct(selectedDistribution.rangeHigh)}, no es garantía)`}</div>}</section>}
     {report.modelNotes?.length > 0 && <section className="card card-pad"><h2 className="section-title">Notas y limitaciones del modelo</h2><ul style={{ paddingLeft: 18, fontSize: 12, lineHeight: 1.8, color: 'hsl(var(--muted-foreground))' }}>{report.modelNotes.map((n, i) => <li key={i}>{n}</li>)}</ul></section>}
     <div className="button-row"><button className="btn btn-primary" onClick={onSave} disabled={saving || saved} data-testid="button-save-prediction">{saving ? 'Guardando…' : saved ? <><Check size={14} /> Guardado en historial</> : 'Guardar este análisis'}</button></div>
   </div>;
@@ -308,8 +332,8 @@ function CornerAnalyzerPage() {
       </div>
       <CornerCharts data={stats.data} />
       <section className="card card-pad" style={{ marginBottom: 18 }}><div className="section-head"><div><h2 className="section-title">Probabilidad por línea</h2><div className="section-note">Distribución estimada over / under</div></div><ArrowDownRight size={17} className="subtle" /></div>
-        <div className="table-wrap"><table className="data-table" data-testid="table-corner-lines"><thead><tr><th>Línea</th><th>Más de</th><th>Menos de</th><th>Observado</th><th>n</th></tr></thead><tbody>{lines.map(line => { const item = threshold(line); return <tr key={line} data-testid={`row-corner-line-${line}`}><td className="mono">{line.toFixed(1)}</td><td className="mono">{item ? `${(item.overProbability * 100).toFixed(1)}%` : 'No disponible'}</td><td className="mono">{item ? `${(item.underProbability * 100).toFixed(1)}%` : 'No disponible'}</td><td className="mono">{item?.observedOver == null ? '—' : `${(item.observedOver * 100).toFixed(0)}%`}</td><td className="mono">{item?.sampleSize ?? '—'}</td></tr>; })}</tbody></table></div>
-        <div className="section-note" style={{ marginTop: 10, lineHeight: 1.7 }} data-testid="text-corner-transparency">Confianza {stats.data.confidence}. Modelo: {stats.data.cornerModel}. «Observado» es la frecuencia real en la ventana. Factores: {stats.data.factors.join(' ')} Límites: {stats.data.limitations.join(' ')} En la validación histórica las líneas de córners apenas mejoran a la media de la liga.<br />{stats.data.league} · {stats.data.dataSource} · actualizado {prettyDate(stats.data.dataUpdatedAt, true)}</div>
+        <div className="table-wrap"><table className="data-table" data-testid="table-corner-lines"><thead><tr><th>Línea</th><th>Más de</th><th>Rango (más de)</th><th>Menos de</th><th>Observado</th><th>Validación</th></tr></thead><tbody>{lines.map(line => { const item = threshold(line); return <tr key={line} data-testid={`row-corner-line-${line}`}><td className="mono">{line.toFixed(1)}</td><td className="mono">{item ? pct(item.overProbability) : 'No disponible'}</td><td className="mono">{item?.rangeLow == null || item.rangeHigh == null ? '—' : `${pct(item.rangeLow, 0)} a ${pct(item.rangeHigh, 0)}`}</td><td className="mono">{item ? pct(item.underProbability) : 'No disponible'}</td><td className="mono">{item?.observedCount == null ? '—' : `${item.observedCount} de ${item.sampleSize}`}</td><td><Verdict text={item?.validation} /></td></tr>; })}</tbody></table></div>
+        <div className="section-note" style={{ marginTop: 10, lineHeight: 1.7 }} data-testid="text-corner-transparency">Muestra reciente: {stats.data.recentSample} · {stats.data.matchesUsed} partidos, {stats.data.effectiveMatches.toFixed(1)} efectivos ponderados. Modelo: {stats.data.cornerModel}. «Observado» es la frecuencia real en la ventana. El rango no es una garantía. Factores: {stats.data.factors.join(' ')} Límites: {stats.data.limitations.join(' ')}<br />{stats.data.league} · {stats.data.dataSource} · actualizado {prettyDate(stats.data.dataUpdatedAt, true)}</div>
       </section>
       {stats.data.unavailableMetrics?.length > 0 && <div className="info-box" data-testid="corner-unavailable">Métricas no disponibles: {stats.data.unavailableMetrics.join(', ')}.</div>}
     </>}
@@ -324,8 +348,8 @@ function CornerCharts({ data }: { data: TeamStatisticsResponse }) {
     <div className="two-col" style={{ marginBottom: 18 }}>
       <section className="card card-pad" data-testid="chart-corner-trend"><h2 className="section-title">Partido a partido</h2><div className="section-note">A favor, en contra y total</div>
         <ResponsiveContainer width="100%" height={220}><LineChart data={data.cornerSeries} margin={{ left: -28, right: 6, top: 10 }}><CartesianGrid stroke="#1b2740" vertical={false} /><XAxis dataKey="date" tickFormatter={d => prettyDate(d)} tick={{ fontSize: 10 }} /><YAxis allowDecimals={false} tick={{ fontSize: 10 }} /><Tooltip contentStyle={tooltipStyle} labelFormatter={(d, p) => `${prettyDate(String(d), true)} · ${p[0]?.payload.opponent ?? ''} (${p[0]?.payload.venue ?? ''})`} /><Legend wrapperStyle={{ fontSize: 11 }} /><Line dataKey="total" name="Total" stroke="#34d399" strokeWidth={2} /><Line dataKey="cornersFor" name="A favor" stroke="#60a5fa" /><Line dataKey="cornersAgainst" name="En contra" stroke="#94a3b8" strokeDasharray="4 3" /></LineChart></ResponsiveContainer></section>
-      <section className="card card-pad" data-testid="chart-corner-histogram"><h2 className="section-title">Distribución del total</h2><div className="section-note">Frecuencia observada frente al modelo (%)</div>
-        <ResponsiveContainer width="100%" height={220}><BarChart data={data.cornerHistogram.map(h => ({ total: h.totalCorners, Observado: data.cornerSeries.length ? +(h.observed / data.cornerSeries.length * 100).toFixed(1) : 0, Modelo: +(h.probability * 100).toFixed(1) }))} margin={{ left: -28, right: 6, top: 10 }}><CartesianGrid stroke="#1b2740" vertical={false} /><XAxis dataKey="total" tick={{ fontSize: 10 }} /><YAxis tick={{ fontSize: 10 }} /><Tooltip contentStyle={tooltipStyle} cursor={{ fill: '#ffffff10' }} labelFormatter={v => `${v} córners`} /><Legend wrapperStyle={{ fontSize: 11 }} /><Bar dataKey="Observado" fill="#64748b" /><Bar dataKey="Modelo" fill="#34d399" /></BarChart></ResponsiveContainer></section>
+      <section className="card card-pad" data-testid="chart-corner-histogram"><h2 className="section-title">Distribución del total</h2><div className="section-note">Toca una barra: observado como «x de n» frente al modelo</div>
+        <ResponsiveContainer width="100%" height={220}><BarChart data={data.cornerHistogram.map(h => ({ total: h.totalCorners, count: h.observed, p: h.probability, Observado: data.cornerSeries.length ? h.observed / data.cornerSeries.length * 100 : 0, Modelo: h.probability * 100 }))} margin={{ left: -28, right: 6, top: 10 }}><CartesianGrid stroke="#1b2740" vertical={false} /><XAxis dataKey="total" tick={{ fontSize: 10 }} /><YAxis tick={{ fontSize: 10 }} /><Tooltip contentStyle={tooltipStyle} cursor={{ fill: '#ffffff10' }} labelFormatter={v => `${v} córners`} formatter={(_value, name, item) => name === 'Observado' ? `${item.payload.count} de ${data.cornerSeries.length}` : pct(item.payload.p)} /><Legend wrapperStyle={{ fontSize: 11 }} /><Bar dataKey="Observado" fill="#64748b" /><Bar dataKey="Modelo" fill="#34d399" /></BarChart></ResponsiveContainer></section>
     </div>
   </>;
 }
@@ -404,7 +428,7 @@ function HistoryPage() {
       {backtest.isError && <LoadError error={backtest.error} retry={() => backtest.refetch()} label="Error al cargar la evaluación" />}
       {backtest.isLoading ? <LoadingRows count={4} /> : backtest.data && <>
         <div className="info-box" data-testid="text-backtest-summary">Método: {backtest.data.method} · Fuente: {backtest.data.dataSource} · {backtest.data.evaluatedMatches} partidos evaluados. {backtest.data.note}</div>
-        {backtest.data.metrics.length ? <div className="table-wrap" style={{ marginTop: 14 }}><table className="data-table" data-testid="table-backtest"><thead><tr><th>Mercado</th><th>Brier score</th><th>Brier sin modelo</th><th>Log loss</th><th>Muestra</th><th>Calibración (prevista → observada)</th></tr></thead><tbody>{backtest.data.metrics.map((m, i) => <tr key={`${m.market}-${i}`} data-testid={`row-backtest-${i}`}><td>{m.market}</td><td className="mono">{m.brierScore == null ? 'No disponible' : m.brierScore.toFixed(4)}</td><td className="mono">{m.referenceBrier == null ? 'No disponible' : `${m.referenceBrier.toFixed(4)}${m.brierScore != null && m.brierScore < m.referenceBrier - 0.002 ? ' · mejora' : ' · sin mejora clara'}`}</td><td className="mono">{m.logLoss == null ? 'No disponible' : m.logLoss.toFixed(4)}</td><td className="mono">{m.sampleSize}</td><td>{m.calibration.length ? m.calibration.map(b => <span key={b.range} className="line-chip" style={{ display: 'inline-block', margin: 2 }}>{b.range}: {(b.predicted * 100).toFixed(0)}% → {(b.observed * 100).toFixed(0)}% · n={b.count}</span>) : 'No disponible'}</td></tr>)}</tbody></table></div> : <div style={{ marginTop: 14 }}><Empty title="Sin métricas de evaluación" detail="El servidor no devolvió métricas de backtest para la muestra actual." /></div>}
+        {backtest.data.metrics.length ? <div className="table-wrap" style={{ marginTop: 14 }}><table className="data-table" data-testid="table-backtest"><thead><tr><th>Mercado</th><th>Validación</th><th>Brier / referencia</th><th>Log loss / referencia</th><th>Muestra</th><th>Por periodo (log loss / referencia)</th><th>Calibración (prevista → observada)</th></tr></thead><tbody>{backtest.data.metrics.map((m, i) => <tr key={m.market} data-testid={`row-backtest-${i}`}><td>{m.market}</td><td>{m.verdict ? <Verdict text={m.verdict} /> : 'Punto de comparación'}</td><td className="mono">{m.brierScore?.toFixed(4) ?? '—'} / {m.referenceBrier?.toFixed(4) ?? '—'}</td><td className="mono">{m.logLoss?.toFixed(4) ?? '—'} / {m.referenceLogLoss?.toFixed(4) ?? '—'}</td><td className="mono">{m.sampleSize}</td><td>{m.periods.map(p => <div className="mono" key={p.label}>{p.label}: {p.logLoss.toFixed(4)} / {p.referenceLogLoss.toFixed(4)}</div>)}</td><td>{m.calibration.map(b => <span key={b.range} className="line-chip" style={{ display: 'inline-block', margin: 2 }}>{pct(b.predicted, 0)} → {b.observedCount} de {b.count}</span>)}</td></tr>)}</tbody></table></div> : <div style={{ marginTop: 14 }}><Empty title="Sin métricas de evaluación" detail="El servidor no devolvió métricas de backtest para la muestra actual." /></div>}
       </>}
     </section>
   </div>;

@@ -7,6 +7,7 @@
  */
 
 export * from './backtestMetric';
+export * from './backtestMetricPeriodsItem';
 export * from './backtestResponse';
 export * from './bootstrapResponse';
 export * from './calibrationBin';

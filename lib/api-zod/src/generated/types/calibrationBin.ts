@@ -10,5 +10,6 @@ export interface CalibrationBin {
   range: string;
   predicted: number;
   observed: number;
+  observedCount: number;
   count: number;
 }

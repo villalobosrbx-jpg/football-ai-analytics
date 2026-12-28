@@ -18,6 +18,7 @@ export interface PredictionReport {
   /** @nullable */
   dataUpdatedAt: string | null;
   matchesUsed: number;
+  effectiveMatches?: number;
   expectedHomeGoals: number;
   expectedAwayGoals: number;
   countProjections: PredictionReportCountProjections;

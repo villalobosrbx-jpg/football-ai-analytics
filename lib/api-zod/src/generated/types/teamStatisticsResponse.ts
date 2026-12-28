@@ -29,7 +29,8 @@ export interface TeamStatisticsResponse {
   dataSource: string;
   /** @nullable */
   dataUpdatedAt: string | null;
-  confidence: string;
+  recentSample: string;
+  effectiveMatches: number;
   cornerModel: string;
   factors: string[];
   limitations: string[];

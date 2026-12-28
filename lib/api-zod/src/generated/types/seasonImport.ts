@@ -14,4 +14,6 @@ export interface SeasonImport {
   updatedAt: Date | null;
   /** @nullable */
   error: string | null;
+  /** @nullable */
+  warning: string | null;
 }

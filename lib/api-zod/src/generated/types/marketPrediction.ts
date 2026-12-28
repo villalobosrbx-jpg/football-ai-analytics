@@ -14,8 +14,14 @@ export interface MarketPrediction {
      * @maximum 1
      */
   probability: number;
-  confidence: string;
+  recentSample: string;
   matchesUsed: number;
+  effectiveMatches?: number;
+  /** @nullable */
+  rangeLow?: number | null;
+  /** @nullable */
+  rangeHigh?: number | null;
+  validation?: string;
   evidence: string[];
   factors: string[];
   limitations: string[];
