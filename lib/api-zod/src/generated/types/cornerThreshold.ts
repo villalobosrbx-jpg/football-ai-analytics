@@ -11,4 +11,6 @@ export interface CornerThreshold {
   overProbability: number;
   underProbability: number;
   sampleSize: number;
+  /** @nullable */
+  observedOver?: number | null;
 }

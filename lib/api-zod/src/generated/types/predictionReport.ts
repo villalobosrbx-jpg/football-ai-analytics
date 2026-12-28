@@ -14,6 +14,9 @@ export interface PredictionReport {
   awayTeam: string;
   generatedAt: Date;
   dataSource: string;
+  league: string;
+  /** @nullable */
+  dataUpdatedAt: string | null;
   matchesUsed: number;
   expectedHomeGoals: number;
   expectedAwayGoals: number;

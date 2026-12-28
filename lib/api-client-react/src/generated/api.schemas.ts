@@ -59,6 +59,10 @@ export interface MatchRecord {
   homeRedCards: number | null;
   /** @nullable */
   awayRedCards: number | null;
+  /** @nullable */
+  homeXg?: number | null;
+  /** @nullable */
+  awayXg?: number | null;
 }
 
 export interface FixtureRecord {
@@ -67,18 +71,20 @@ export interface FixtureRecord {
   awayTeam: string;
   source: string;
   league: string;
+  updatedAt?: string;
 }
 
 export interface TeamRecord {
   name: string;
   matches: number;
+  current: boolean;
 }
 
 export interface BootstrapResponse {
   league: string;
   seasons: string[];
   sources: DataSourceStatus[];
-  matches: MatchRecord[];
+  totalMatches: number;
   recent: MatchRecord[];
   upcoming: FixtureRecord[];
   teams: TeamRecord[];
@@ -107,7 +113,42 @@ export interface CornerThreshold {
   overProbability: number;
   underProbability: number;
   sampleSize: number;
+  /** @nullable */
+  observedOver?: number | null;
 }
+
+export type TeamStatisticsResponseCornerSeriesItem = {
+  date: string;
+  opponent: string;
+  venue: string;
+  cornersFor: number;
+  cornersAgainst: number;
+  total: number;
+};
+
+export type TeamStatisticsResponseCornerHistogramItem = {
+  totalCorners: number;
+  observed: number;
+  probability: number;
+};
+
+export type TeamStatisticsResponseCornerSplitsItem = {
+  venue: string;
+  matches: number;
+  /** @nullable */
+  cornersFor: number | null;
+  /** @nullable */
+  cornersAgainst: number | null;
+};
+
+export type TeamStatisticsResponseAveragesItem = {
+  label: string;
+  matches: number;
+  /** @nullable */
+  valueFor: number | null;
+  /** @nullable */
+  valueAgainst: number | null;
+};
 
 export interface TeamStatisticsResponse {
   team: string;
@@ -121,6 +162,18 @@ export interface TeamStatisticsResponse {
   cornersAgainstAverage: number | null;
   totalCornerTrend: string;
   cornerThresholds: CornerThreshold[];
+  league: string;
+  dataSource: string;
+  /** @nullable */
+  dataUpdatedAt: string | null;
+  confidence: string;
+  cornerModel: string;
+  factors: string[];
+  limitations: string[];
+  cornerSeries: TeamStatisticsResponseCornerSeriesItem[];
+  cornerHistogram: TeamStatisticsResponseCornerHistogramItem[];
+  cornerSplits: TeamStatisticsResponseCornerSplitsItem[];
+  averages: TeamStatisticsResponseAveragesItem[];
   h2h: MatchRecord[];
   unavailableMetrics: string[];
 }
@@ -145,6 +198,8 @@ export interface MarketPrediction {
   evidence: string[];
   factors: string[];
   limitations: string[];
+  /** @nullable */
+  occurred?: boolean | null;
 }
 
 export type PredictionReportCountProjections = {
@@ -173,6 +228,9 @@ export interface PredictionReport {
   awayTeam: string;
   generatedAt: string;
   dataSource: string;
+  league: string;
+  /** @nullable */
+  dataUpdatedAt: string | null;
   matchesUsed: number;
   expectedHomeGoals: number;
   expectedAwayGoals: number;
@@ -196,6 +254,10 @@ export type SavedPredictionMatchedResult = {
 
 export interface SavedPrediction {
   id: number;
+  league: string;
+  dataSource: string;
+  /** @nullable */
+  dataUpdatedAt: string | null;
   homeTeam: string;
   awayTeam: string;
   createdAt: string;
@@ -217,6 +279,8 @@ export interface CalibrationBin {
 
 export interface BacktestMetric {
   market: string;
+  /** @nullable */
+  referenceBrier: number | null;
   /** @nullable */
   brierScore: number | null;
   /** @nullable */
@@ -246,10 +310,6 @@ export interface SeasonImport {
 export interface RefreshResponse {
   results: SeasonImport[];
 }
-
-export type GetFootballBootstrapParams = {
-  refresh?: boolean;
-};
 
 export type ListFootballMatchesParams = {
   team?: string;

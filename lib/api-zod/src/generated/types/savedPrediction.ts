@@ -10,6 +10,10 @@ import type { SavedPredictionMatchedResult } from './savedPredictionMatchedResul
 
 export interface SavedPrediction {
   id: number;
+  league: string;
+  dataSource: string;
+  /** @nullable */
+  dataUpdatedAt: string | null;
   homeTeam: string;
   awayTeam: string;
   createdAt: Date;

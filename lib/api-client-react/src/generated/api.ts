@@ -27,7 +27,6 @@ import type {
 import type {
   BacktestResponse,
   BootstrapResponse,
-  GetFootballBootstrapParams,
   GetFootballTeamStatisticsParams,
   HealthStatus,
   ListFootballMatchesParams,
@@ -202,27 +201,20 @@ export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, 
 
 
 
-export const getGetFootballBootstrapUrl = (params?: GetFootballBootstrapParams,) => {
-  const normalizedParams = new URLSearchParams();
+export const getGetFootballBootstrapUrl = () => {
 
-  Object.entries(params || {}).forEach(([key, value]) => {
 
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : String(value))
-    }
-  });
 
-  const stringifiedParams = normalizedParams.toString();
 
-  return stringifiedParams.length > 0 ? `/api/football/bootstrap?${stringifiedParams}` : `/api/football/bootstrap`
+  return `/api/football/bootstrap`
 }
 
 /**
  * @summary Load league data and provider status
  */
-export const getFootballBootstrap = async (params?: GetFootballBootstrapParams, options?: Parameters<typeof customFetch>[1]): Promise<BootstrapResponse> => {
+export const getFootballBootstrap = async ( options?: Parameters<typeof customFetch>[1]): Promise<BootstrapResponse> => {
 
-  return customFetch<BootstrapResponse>(getGetFootballBootstrapUrl(params),
+  return customFetch<BootstrapResponse>(getGetFootballBootstrapUrl(),
   {
     ...options,
     method: 'GET'
@@ -235,23 +227,23 @@ export const getFootballBootstrap = async (params?: GetFootballBootstrapParams, 
 
 
 
-export const getGetFootballBootstrapQueryKey = (params?: GetFootballBootstrapParams,) => {
+export const getGetFootballBootstrapQueryKey = () => {
     return [
-    `/api/football/bootstrap`, ...(params ? [params] : [])
+    `/api/football/bootstrap`
     ] as const;
     }
 
 
-export const getGetFootballBootstrapQueryOptions = <TData = Awaited<ReturnType<typeof getFootballBootstrap>>, TError = ErrorType<unknown>>(params?: GetFootballBootstrapParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFootballBootstrap>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetFootballBootstrapQueryOptions = <TData = Awaited<ReturnType<typeof getFootballBootstrap>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFootballBootstrap>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetFootballBootstrapQueryKey(params);
+  const queryKey =  queryOptions?.queryKey ?? getGetFootballBootstrapQueryKey();
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFootballBootstrap>>> = ({ signal }) => getFootballBootstrap(params, { signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFootballBootstrap>>> = ({ signal }) => getFootballBootstrap({ signal, ...requestOptions });
 
 
 
@@ -266,7 +258,7 @@ export type GetFootballBootstrapQueryError = ErrorType<unknown>
 
 /** @summary Load league data and provider status */
 export function useGetFootballBootstrap<TData = Awaited<ReturnType<typeof getFootballBootstrap>>, TError = ErrorType<unknown>>(
- params: undefined |  GetFootballBootstrapParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFootballBootstrap>>, TError, TData>> & Pick<
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFootballBootstrap>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getFootballBootstrap>>,
           TError,
@@ -277,7 +269,7 @@ export function useGetFootballBootstrap<TData = Awaited<ReturnType<typeof getFoo
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /** @summary Load league data and provider status */
 export function useGetFootballBootstrap<TData = Awaited<ReturnType<typeof getFootballBootstrap>>, TError = ErrorType<unknown>>(
- params?: GetFootballBootstrapParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFootballBootstrap>>, TError, TData>> & Pick<
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFootballBootstrap>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getFootballBootstrap>>,
           TError,
@@ -288,16 +280,16 @@ export function useGetFootballBootstrap<TData = Awaited<ReturnType<typeof getFoo
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /** @summary Load league data and provider status */
 export function useGetFootballBootstrap<TData = Awaited<ReturnType<typeof getFootballBootstrap>>, TError = ErrorType<unknown>>(
- params?: GetFootballBootstrapParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFootballBootstrap>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFootballBootstrap>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /** @summary Load league data and provider status */
 export function useGetFootballBootstrap<TData = Awaited<ReturnType<typeof getFootballBootstrap>>, TError = ErrorType<unknown>>(
- params?: GetFootballBootstrapParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFootballBootstrap>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFootballBootstrap>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getGetFootballBootstrapQueryOptions(params,options)
+  const queryOptions = getGetFootballBootstrapQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

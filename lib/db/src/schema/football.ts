@@ -2,6 +2,7 @@ import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import {
   date,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -39,6 +40,8 @@ export const footballMatchesTable = pgTable(
     awayYellowCards: integer("away_yellow_cards"),
     homeRedCards: integer("home_red_cards"),
     awayRedCards: integer("away_red_cards"),
+    homeXg: doublePrecision("home_xg"),
+    awayXg: doublePrecision("away_xg"),
   },
   (table) => [
     uniqueIndex("football_matches_external_key_idx").on(table.externalKey),

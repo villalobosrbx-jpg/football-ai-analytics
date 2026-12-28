@@ -12,4 +12,5 @@ export interface FixtureRecord {
   awayTeam: string;
   source: string;
   league: string;
+  updatedAt?: Date;
 }

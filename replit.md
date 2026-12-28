@@ -1,6 +1,6 @@
-# [Project name]
+# Football AI Analytics
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+Web en español para analizar la Premier League con datos reales y predicciones transparentes.
 
 ## Run & Operate
 
@@ -22,19 +22,25 @@ _Replace the heading above with the project's name, and this line with one sente
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- Modelos (Python): `artifacts/api-server/src/football/models.py`
+- Importación CSV y calendario: `artifacts/api-server/src/football/data.ts`
+- Contrato: `lib/api-spec/openapi.yaml`; esquema: `lib/db/src/schema/football.ts`
+- Interfaz: `artifacts/football-ai-analytics/src/App.tsx`
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- La temporada actual se refresca al visitar la app si tiene más de 6 h (sin temporizadores, por Autoscale).
+- Poisson Dixon-Coles es el 1X2 principal; la logística se muestra aparte porque valida peor.
+- Próximos partidos requieren el secreto `FOOTBALL_DATA_API_KEY`.
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+Resumen, partidos, analizador, córners, estadísticas de equipo e historial con backtesting.
 
 ## User preferences
 
-_Populate as you build — explicit user instructions worth remembering across sessions._
+- Nunca usar datos inventados o de ejemplo; mostrar «no disponible».
+- No presentar probabilidades como certezas ni recomendar apuestas.
 
 ## Gotchas
 

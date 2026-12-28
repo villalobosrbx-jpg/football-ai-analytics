@@ -46,4 +46,8 @@ export interface MatchRecord {
   homeRedCards: number | null;
   /** @nullable */
   awayRedCards: number | null;
+  /** @nullable */
+  homeXg?: number | null;
+  /** @nullable */
+  awayXg?: number | null;
 }

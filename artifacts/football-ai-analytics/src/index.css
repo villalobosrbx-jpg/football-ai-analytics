@@ -503,3 +503,16 @@
     inset: -1px;
   }
 }
+
+.market-group > summary { cursor: pointer; font-weight: 700; font-size: 13px; padding: 10px 0; }
+.market-card details summary { cursor: pointer; color: hsl(var(--primary)); }
+.data-table.compact { min-width: 0; width: 100%; }
+.two-col > * { min-width: 0; }
+.segment { max-width: 100%; flex-wrap: wrap; }
+@media (max-width: 700px) {
+  .filters { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .filters > * { min-width: 0; width: 100%; }
+  .two-col, .analysis-layout, .dashboard-grid { grid-template-columns: minmax(0, 1fr); }
+  .two-col > *, .analysis-layout > *, .dashboard-grid > *, .stack > * { min-width: 0; }
+  .stack { grid-template-columns: minmax(0, 1fr); }
+}

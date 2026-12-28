@@ -19,4 +19,6 @@ export interface MarketPrediction {
   evidence: string[];
   factors: string[];
   limitations: string[];
+  /** @nullable */
+  occurred?: boolean | null;
 }

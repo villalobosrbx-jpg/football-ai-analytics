@@ -20,10 +20,6 @@ export const HealthCheckResponse = zod.object({
 /**
  * @summary Load league data and provider status
  */
-export const GetFootballBootstrapQueryParams = zod.object({
-  "refresh": zod.coerce.boolean().optional()
-})
-
 export const GetFootballBootstrapResponse = zod.object({
   "league": zod.string(),
   "seasons": zod.array(zod.string()),
@@ -35,31 +31,7 @@ export const GetFootballBootstrapResponse = zod.object({
   "matches": zod.int(),
   "message": zod.string()
 })),
-  "matches": zod.array(zod.object({
-  "id": zod.int(),
-  "league": zod.string(),
-  "season": zod.string(),
-  "source": zod.string(),
-  "sourceUpdatedAt": zod.coerce.date().nullable(),
-  "date": zod.coerce.date(),
-  "kickoff": zod.string().nullish(),
-  "homeTeam": zod.string(),
-  "awayTeam": zod.string(),
-  "homeGoals": zod.int().nullable(),
-  "awayGoals": zod.int().nullable(),
-  "halfHomeGoals": zod.int().nullable(),
-  "halfAwayGoals": zod.int().nullable(),
-  "homeShots": zod.int().nullable(),
-  "awayShots": zod.int().nullable(),
-  "homeShotsOnTarget": zod.int().nullable(),
-  "awayShotsOnTarget": zod.int().nullable(),
-  "homeCorners": zod.int().nullable(),
-  "awayCorners": zod.int().nullable(),
-  "homeYellowCards": zod.int().nullable(),
-  "awayYellowCards": zod.int().nullable(),
-  "homeRedCards": zod.int().nullable(),
-  "awayRedCards": zod.int().nullable()
-})),
+  "totalMatches": zod.int(),
   "recent": zod.array(zod.object({
   "id": zod.int(),
   "league": zod.string(),
@@ -83,18 +55,22 @@ export const GetFootballBootstrapResponse = zod.object({
   "homeYellowCards": zod.int().nullable(),
   "awayYellowCards": zod.int().nullable(),
   "homeRedCards": zod.int().nullable(),
-  "awayRedCards": zod.int().nullable()
+  "awayRedCards": zod.int().nullable(),
+  "homeXg": zod.number().nullish(),
+  "awayXg": zod.number().nullish()
 })),
   "upcoming": zod.array(zod.object({
   "date": zod.coerce.date(),
   "homeTeam": zod.string(),
   "awayTeam": zod.string(),
   "source": zod.string(),
-  "league": zod.string()
+  "league": zod.string(),
+  "updatedAt": zod.coerce.date().optional()
 })),
   "teams": zod.array(zod.object({
   "name": zod.string(),
-  "matches": zod.int()
+  "matches": zod.int(),
+  "current": zod.boolean()
 })),
   "unavailableMetrics": zod.array(zod.string())
 })
@@ -140,7 +116,9 @@ export const ListFootballMatchesResponse = zod.object({
   "homeYellowCards": zod.int().nullable(),
   "awayYellowCards": zod.int().nullable(),
   "homeRedCards": zod.int().nullable(),
-  "awayRedCards": zod.int().nullable()
+  "awayRedCards": zod.int().nullable(),
+  "homeXg": zod.number().nullish(),
+  "awayXg": zod.number().nullish()
 })),
   "total": zod.int()
 })
@@ -152,7 +130,8 @@ export const ListFootballMatchesResponse = zod.object({
 export const ListFootballTeamsResponse = zod.object({
   "items": zod.array(zod.object({
   "name": zod.string(),
-  "matches": zod.int()
+  "matches": zod.int(),
+  "current": zod.boolean()
 }))
 })
 
@@ -199,7 +178,9 @@ export const GetFootballTeamStatisticsResponse = zod.object({
   "homeYellowCards": zod.int().nullable(),
   "awayYellowCards": zod.int().nullable(),
   "homeRedCards": zod.int().nullable(),
-  "awayRedCards": zod.int().nullable()
+  "awayRedCards": zod.int().nullable(),
+  "homeXg": zod.number().nullish(),
+  "awayXg": zod.number().nullish()
 }),
   "venue": zod.string(),
   "goalsFor": zod.int(),
@@ -213,7 +194,40 @@ export const GetFootballTeamStatisticsResponse = zod.object({
   "line": zod.number(),
   "overProbability": zod.number(),
   "underProbability": zod.number(),
-  "sampleSize": zod.int()
+  "sampleSize": zod.int(),
+  "observedOver": zod.number().nullish()
+})),
+  "league": zod.string(),
+  "dataSource": zod.string(),
+  "dataUpdatedAt": zod.string().nullable(),
+  "confidence": zod.string(),
+  "cornerModel": zod.string(),
+  "factors": zod.array(zod.string()),
+  "limitations": zod.array(zod.string()),
+  "cornerSeries": zod.array(zod.object({
+  "date": zod.string(),
+  "opponent": zod.string(),
+  "venue": zod.string(),
+  "cornersFor": zod.int(),
+  "cornersAgainst": zod.int(),
+  "total": zod.int()
+})),
+  "cornerHistogram": zod.array(zod.object({
+  "totalCorners": zod.int(),
+  "observed": zod.int(),
+  "probability": zod.number()
+})),
+  "cornerSplits": zod.array(zod.object({
+  "venue": zod.string(),
+  "matches": zod.int(),
+  "cornersFor": zod.number().nullable(),
+  "cornersAgainst": zod.number().nullable()
+})),
+  "averages": zod.array(zod.object({
+  "label": zod.string(),
+  "matches": zod.int(),
+  "valueFor": zod.number().nullable(),
+  "valueAgainst": zod.number().nullable()
 })),
   "h2h": zod.array(zod.object({
   "id": zod.int(),
@@ -238,7 +252,9 @@ export const GetFootballTeamStatisticsResponse = zod.object({
   "homeYellowCards": zod.int().nullable(),
   "awayYellowCards": zod.int().nullable(),
   "homeRedCards": zod.int().nullable(),
-  "awayRedCards": zod.int().nullable()
+  "awayRedCards": zod.int().nullable(),
+  "homeXg": zod.number().nullish(),
+  "awayXg": zod.number().nullish()
 })),
   "unavailableMetrics": zod.array(zod.string())
 })
@@ -268,6 +284,8 @@ export const AnalyzeFootballMatchResponse = zod.object({
   "awayTeam": zod.string(),
   "generatedAt": zod.coerce.date(),
   "dataSource": zod.string(),
+  "league": zod.string(),
+  "dataUpdatedAt": zod.string().nullable(),
   "matchesUsed": zod.int(),
   "expectedHomeGoals": zod.number(),
   "expectedAwayGoals": zod.number(),
@@ -288,7 +306,8 @@ export const AnalyzeFootballMatchResponse = zod.object({
   "matchesUsed": zod.int(),
   "evidence": zod.array(zod.string()),
   "factors": zod.array(zod.string()),
-  "limitations": zod.array(zod.string())
+  "limitations": zod.array(zod.string()),
+  "occurred": zod.boolean().nullish()
 })),
   "goalGrid": zod.array(zod.array(zod.number())),
   "cornerDistribution": zod.array(zod.object({
@@ -311,6 +330,9 @@ export const listSavedPredictionsResponseItemsItemMarketsItemProbabilityMax = 1;
 export const ListSavedPredictionsResponse = zod.object({
   "items": zod.array(zod.object({
   "id": zod.int(),
+  "league": zod.string(),
+  "dataSource": zod.string(),
+  "dataUpdatedAt": zod.string().nullable(),
   "homeTeam": zod.string(),
   "awayTeam": zod.string(),
   "createdAt": zod.coerce.date(),
@@ -322,7 +344,8 @@ export const ListSavedPredictionsResponse = zod.object({
   "matchesUsed": zod.int(),
   "evidence": zod.array(zod.string()),
   "factors": zod.array(zod.string()),
-  "limitations": zod.array(zod.string())
+  "limitations": zod.array(zod.string()),
+  "occurred": zod.boolean().nullish()
 })),
   "matchedResult": zod.object({
   "date": zod.coerce.date().optional(),
@@ -355,6 +378,9 @@ export const saveFootballPredictionResponseMarketsItemProbabilityMax = 1;
 
 export const SaveFootballPredictionResponse = zod.object({
   "id": zod.int(),
+  "league": zod.string(),
+  "dataSource": zod.string(),
+  "dataUpdatedAt": zod.string().nullable(),
   "homeTeam": zod.string(),
   "awayTeam": zod.string(),
   "createdAt": zod.coerce.date(),
@@ -366,7 +392,8 @@ export const SaveFootballPredictionResponse = zod.object({
   "matchesUsed": zod.int(),
   "evidence": zod.array(zod.string()),
   "factors": zod.array(zod.string()),
-  "limitations": zod.array(zod.string())
+  "limitations": zod.array(zod.string()),
+  "occurred": zod.boolean().nullish()
 })),
   "matchedResult": zod.object({
   "date": zod.coerce.date().optional(),
@@ -386,6 +413,7 @@ export const GetFootballBacktestResponse = zod.object({
   "evaluatedMatches": zod.int(),
   "metrics": zod.array(zod.object({
   "market": zod.string(),
+  "referenceBrier": zod.number().nullable(),
   "brierScore": zod.number().nullable(),
   "logLoss": zod.number().nullable(),
   "sampleSize": zod.int(),

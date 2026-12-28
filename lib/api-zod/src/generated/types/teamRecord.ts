@@ -9,4 +9,5 @@
 export interface TeamRecord {
   name: string;
   matches: number;
+  current: boolean;
 }

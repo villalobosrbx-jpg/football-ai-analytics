@@ -31,10 +31,6 @@ paths:
       operationId: getFootballBootstrap
       tags: [football]
       summary: Load league data and provider status
-      parameters:
-        - in: query
-          name: refresh
-          schema: { type: boolean }
       responses:
         "200":
           description: League overview
@@ -226,6 +222,8 @@ components:
         awayYellowCards: { type: ["integer", "null"] }
         homeRedCards: { type: ["integer", "null"] }
         awayRedCards: { type: ["integer", "null"] }
+        homeXg: { type: ["number", "null"] }
+        awayXg: { type: ["number", "null"] }
     FixtureRecord:
       type: object
       required: [date, homeTeam, awayTeam, source, league]
@@ -235,15 +233,17 @@ components:
         awayTeam: { type: string }
         source: { type: string }
         league: { type: string }
+        updatedAt: { type: string, format: date-time }
     TeamRecord:
       type: object
-      required: [name, matches]
+      required: [name, matches, current]
       properties:
         name: { type: string }
         matches: { type: integer }
+        current: { type: boolean }
     BootstrapResponse:
       type: object
-      required: [league, seasons, sources, matches, recent, upcoming, teams, unavailableMetrics]
+      required: [league, seasons, sources, totalMatches, recent, upcoming, teams, unavailableMetrics]
       properties:
         league: { type: string }
         seasons:
@@ -252,9 +252,7 @@ components:
         sources:
           type: array
           items: { $ref: "#/components/schemas/DataSourceStatus" }
-        matches:
-          type: array
-          items: { $ref: "#/components/schemas/MatchRecord" }
+        totalMatches: { type: integer }
         recent:
           type: array
           items: { $ref: "#/components/schemas/MatchRecord" }
@@ -299,9 +297,10 @@ components:
         overProbability: { type: number }
         underProbability: { type: number }
         sampleSize: { type: integer }
+        observedOver: { type: ["number", "null"] }
     TeamStatisticsResponse:
       type: object
-      required: [team, window, venue, matchesUsed, form, cornersForAverage, cornersAgainstAverage, totalCornerTrend, cornerThresholds, h2h, unavailableMetrics]
+      required: [team, window, venue, matchesUsed, form, cornersForAverage, cornersAgainstAverage, totalCornerTrend, cornerThresholds, h2h, unavailableMetrics, league, dataSource, dataUpdatedAt, confidence, cornerModel, cornerSeries, cornerHistogram, cornerSplits, averages, factors, limitations]
       properties:
         team: { type: string }
         window: { type: integer }
@@ -316,6 +315,58 @@ components:
         cornerThresholds:
           type: array
           items: { $ref: "#/components/schemas/CornerThreshold" }
+        league: { type: string }
+        dataSource: { type: string }
+        dataUpdatedAt: { type: ["string", "null"] }
+        confidence: { type: string }
+        cornerModel: { type: string }
+        factors:
+          type: array
+          items: { type: string }
+        limitations:
+          type: array
+          items: { type: string }
+        cornerSeries:
+          type: array
+          items:
+            type: object
+            required: [date, opponent, venue, cornersFor, cornersAgainst, total]
+            properties:
+              date: { type: string }
+              opponent: { type: string }
+              venue: { type: string }
+              cornersFor: { type: integer }
+              cornersAgainst: { type: integer }
+              total: { type: integer }
+        cornerHistogram:
+          type: array
+          items:
+            type: object
+            required: [totalCorners, observed, probability]
+            properties:
+              totalCorners: { type: integer }
+              observed: { type: integer }
+              probability: { type: number }
+        cornerSplits:
+          type: array
+          items:
+            type: object
+            required: [venue, matches, cornersFor, cornersAgainst]
+            properties:
+              venue: { type: string }
+              matches: { type: integer }
+              cornersFor: { type: ["number", "null"] }
+              cornersAgainst: { type: ["number", "null"] }
+        averages:
+          type: array
+          items:
+            type: object
+            required: [label, matches, valueFor, valueAgainst]
+            properties:
+              label: { type: string }
+              matches: { type: integer }
+              valueFor: { type: ["number", "null"] }
+              valueAgainst: { type: ["number", "null"] }
         h2h:
           type: array
           items: { $ref: "#/components/schemas/MatchRecord" }
@@ -346,14 +397,17 @@ components:
         limitations:
           type: array
           items: { type: string }
+        occurred: { type: ["boolean", "null"] }
     PredictionReport:
       type: object
-      required: [homeTeam, awayTeam, generatedAt, dataSource, matchesUsed, expectedHomeGoals, expectedAwayGoals, countProjections, markets, goalGrid, cornerDistribution, unavailableMetrics, modelNotes]
+      required: [homeTeam, awayTeam, generatedAt, dataSource, matchesUsed, expectedHomeGoals, expectedAwayGoals, countProjections, markets, goalGrid, cornerDistribution, unavailableMetrics, modelNotes, league, dataUpdatedAt]
       properties:
         homeTeam: { type: string }
         awayTeam: { type: string }
         generatedAt: { type: string, format: date-time }
         dataSource: { type: string }
+        league: { type: string }
+        dataUpdatedAt: { type: ["string", "null"] }
         matchesUsed: { type: integer }
         expectedHomeGoals: { type: number }
         expectedAwayGoals: { type: number }
@@ -392,9 +446,12 @@ components:
           items: { type: string }
     SavedPrediction:
       type: object
-      required: [id, homeTeam, awayTeam, createdAt, markets, matchedResult]
+      required: [id, league, homeTeam, awayTeam, createdAt, dataSource, dataUpdatedAt, markets, matchedResult]
       properties:
         id: { type: integer }
+        league: { type: string }
+        dataSource: { type: string }
+        dataUpdatedAt: { type: ["string", "null"] }
         homeTeam: { type: string }
         awayTeam: { type: string }
         createdAt: { type: string, format: date-time }
@@ -425,9 +482,10 @@ components:
         count: { type: integer }
     BacktestMetric:
       type: object
-      required: [market, brierScore, logLoss, sampleSize, calibration]
+      required: [market, brierScore, logLoss, sampleSize, calibration, referenceBrier]
       properties:
         market: { type: string }
+        referenceBrier: { type: ["number", "null"] }
         brierScore: { type: ["number", "null"] }
         logLoss: { type: ["number", "null"] }
         sampleSize: { type: integer }

@@ -10,6 +10,8 @@ import type { CalibrationBin } from './calibrationBin';
 export interface BacktestMetric {
   market: string;
   /** @nullable */
+  referenceBrier: number | null;
+  /** @nullable */
   brierScore: number | null;
   /** @nullable */
   logLoss: number | null;

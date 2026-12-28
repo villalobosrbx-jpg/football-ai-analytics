@@ -14,7 +14,7 @@ export interface BootstrapResponse {
   league: string;
   seasons: string[];
   sources: DataSourceStatus[];
-  matches: MatchRecord[];
+  totalMatches: number;
   recent: MatchRecord[];
   upcoming: FixtureRecord[];
   teams: TeamRecord[];

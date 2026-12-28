@@ -8,6 +8,10 @@
 import type { CornerThreshold } from './cornerThreshold';
 import type { FormMatch } from './formMatch';
 import type { MatchRecord } from './matchRecord';
+import type { TeamStatisticsResponseAveragesItem } from './teamStatisticsResponseAveragesItem';
+import type { TeamStatisticsResponseCornerHistogramItem } from './teamStatisticsResponseCornerHistogramItem';
+import type { TeamStatisticsResponseCornerSeriesItem } from './teamStatisticsResponseCornerSeriesItem';
+import type { TeamStatisticsResponseCornerSplitsItem } from './teamStatisticsResponseCornerSplitsItem';
 
 export interface TeamStatisticsResponse {
   team: string;
@@ -21,6 +25,18 @@ export interface TeamStatisticsResponse {
   cornersAgainstAverage: number | null;
   totalCornerTrend: string;
   cornerThresholds: CornerThreshold[];
+  league: string;
+  dataSource: string;
+  /** @nullable */
+  dataUpdatedAt: string | null;
+  confidence: string;
+  cornerModel: string;
+  factors: string[];
+  limitations: string[];
+  cornerSeries: TeamStatisticsResponseCornerSeriesItem[];
+  cornerHistogram: TeamStatisticsResponseCornerHistogramItem[];
+  cornerSplits: TeamStatisticsResponseCornerSplitsItem[];
+  averages: TeamStatisticsResponseAveragesItem[];
   h2h: MatchRecord[];
   unavailableMetrics: string[];
 }
