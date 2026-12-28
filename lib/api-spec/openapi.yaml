@@ -1,0 +1,464 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: football
+    description: Premier League data, analytics, and prediction history
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /football/bootstrap:
+    get:
+      operationId: getFootballBootstrap
+      tags: [football]
+      summary: Load league data and provider status
+      parameters:
+        - in: query
+          name: refresh
+          schema: { type: boolean }
+      responses:
+        "200":
+          description: League overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BootstrapResponse"
+  /football/matches:
+    get:
+      operationId: listFootballMatches
+      tags: [football]
+      summary: Search completed Premier League matches
+      parameters:
+        - in: query
+          name: team
+          schema: { type: string }
+        - in: query
+          name: dateFrom
+          schema: { type: string, format: date }
+        - in: query
+          name: dateTo
+          schema: { type: string, format: date }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 500, default: 100 }
+      responses:
+        "200":
+          description: Filtered match list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchListResponse"
+  /football/teams:
+    get:
+      operationId: listFootballTeams
+      tags: [football]
+      summary: List teams present in imported seasons
+      responses:
+        "200":
+          description: Teams and data coverage
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamListResponse"
+  /football/team-statistics:
+    get:
+      operationId: getFootballTeamStatistics
+      tags: [football]
+      summary: Get team form and corner statistics
+      parameters:
+        - in: query
+          name: team
+          required: true
+          schema: { type: string }
+        - in: query
+          name: window
+          schema: { type: integer, enum: [5, 10, 15], default: 10 }
+        - in: query
+          name: venue
+          schema: { type: string, enum: [all, home, away], default: all }
+        - in: query
+          name: h2hWith
+          schema: { type: string }
+      responses:
+        "200":
+          description: Team match form and corner analysis
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamStatisticsResponse"
+        "404":
+          description: Team not found
+  /football/analyze:
+    post:
+      operationId: analyzeFootballMatch
+      tags: [football]
+      summary: Calculate transparent match and corner predictions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PredictionInput"
+      responses:
+        "200":
+          description: Statistical analysis
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PredictionReport"
+        "400":
+          description: Invalid teams or insufficient data
+  /football/predictions:
+    get:
+      operationId: listSavedPredictions
+      tags: [football]
+      summary: List saved predictions and matched outcomes
+      responses:
+        "200":
+          description: Saved prediction history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PredictionHistoryResponse"
+    post:
+      operationId: saveFootballPrediction
+      tags: [football]
+      summary: Calculate and save a prediction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PredictionInput"
+      responses:
+        "201":
+          description: Saved prediction
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedPrediction"
+  /football/backtest:
+    get:
+      operationId: getFootballBacktest
+      tags: [football]
+      summary: Evaluate predictions using chronological holdout
+      responses:
+        "200":
+          description: Temporal backtest metrics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BacktestResponse"
+  /football/refresh:
+    post:
+      operationId: refreshFootballData
+      tags: [football]
+      summary: Import official CSV data for the configured seasons
+      responses:
+        "200":
+          description: Import results by season
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefreshResponse"
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+    DataSourceStatus:
+      type: object
+      required: [league, source, status, updatedAt, matches, message]
+      properties:
+        league: { type: string }
+        source: { type: string }
+        status: { type: string }
+        updatedAt: { type: ["string", "null"], format: date-time }
+        matches: { type: integer }
+        message: { type: string }
+    MatchRecord:
+      type: object
+      required: [id, league, season, source, sourceUpdatedAt, date, homeTeam, awayTeam, homeGoals, awayGoals, halfHomeGoals, halfAwayGoals, homeShots, awayShots, homeShotsOnTarget, awayShotsOnTarget, homeCorners, awayCorners, homeYellowCards, awayYellowCards, homeRedCards, awayRedCards]
+      properties:
+        id: { type: integer }
+        league: { type: string }
+        season: { type: string }
+        source: { type: string }
+        sourceUpdatedAt: { type: ["string", "null"], format: date-time }
+        date: { type: string, format: date }
+        kickoff: { type: ["string", "null"] }
+        homeTeam: { type: string }
+        awayTeam: { type: string }
+        homeGoals: { type: ["integer", "null"] }
+        awayGoals: { type: ["integer", "null"] }
+        halfHomeGoals: { type: ["integer", "null"] }
+        halfAwayGoals: { type: ["integer", "null"] }
+        homeShots: { type: ["integer", "null"] }
+        awayShots: { type: ["integer", "null"] }
+        homeShotsOnTarget: { type: ["integer", "null"] }
+        awayShotsOnTarget: { type: ["integer", "null"] }
+        homeCorners: { type: ["integer", "null"] }
+        awayCorners: { type: ["integer", "null"] }
+        homeYellowCards: { type: ["integer", "null"] }
+        awayYellowCards: { type: ["integer", "null"] }
+        homeRedCards: { type: ["integer", "null"] }
+        awayRedCards: { type: ["integer", "null"] }
+    FixtureRecord:
+      type: object
+      required: [date, homeTeam, awayTeam, source, league]
+      properties:
+        date: { type: string, format: date-time }
+        homeTeam: { type: string }
+        awayTeam: { type: string }
+        source: { type: string }
+        league: { type: string }
+    TeamRecord:
+      type: object
+      required: [name, matches]
+      properties:
+        name: { type: string }
+        matches: { type: integer }
+    BootstrapResponse:
+      type: object
+      required: [league, seasons, sources, matches, recent, upcoming, teams, unavailableMetrics]
+      properties:
+        league: { type: string }
+        seasons:
+          type: array
+          items: { type: string }
+        sources:
+          type: array
+          items: { $ref: "#/components/schemas/DataSourceStatus" }
+        matches:
+          type: array
+          items: { $ref: "#/components/schemas/MatchRecord" }
+        recent:
+          type: array
+          items: { $ref: "#/components/schemas/MatchRecord" }
+        upcoming:
+          type: array
+          items: { $ref: "#/components/schemas/FixtureRecord" }
+        teams:
+          type: array
+          items: { $ref: "#/components/schemas/TeamRecord" }
+        unavailableMetrics:
+          type: array
+          items: { type: string }
+    MatchListResponse:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/MatchRecord" }
+        total: { type: integer }
+    TeamListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/TeamRecord" }
+    FormMatch:
+      type: object
+      required: [match, venue, goalsFor, goalsAgainst, result]
+      properties:
+        match: { $ref: "#/components/schemas/MatchRecord" }
+        venue: { type: string }
+        goalsFor: { type: integer }
+        goalsAgainst: { type: integer }
+        result: { type: string }
+    CornerThreshold:
+      type: object
+      required: [line, overProbability, underProbability, sampleSize]
+      properties:
+        line: { type: number }
+        overProbability: { type: number }
+        underProbability: { type: number }
+        sampleSize: { type: integer }
+    TeamStatisticsResponse:
+      type: object
+      required: [team, window, venue, matchesUsed, form, cornersForAverage, cornersAgainstAverage, totalCornerTrend, cornerThresholds, h2h, unavailableMetrics]
+      properties:
+        team: { type: string }
+        window: { type: integer }
+        venue: { type: string }
+        matchesUsed: { type: integer }
+        form:
+          type: array
+          items: { $ref: "#/components/schemas/FormMatch" }
+        cornersForAverage: { type: ["number", "null"] }
+        cornersAgainstAverage: { type: ["number", "null"] }
+        totalCornerTrend: { type: string }
+        cornerThresholds:
+          type: array
+          items: { $ref: "#/components/schemas/CornerThreshold" }
+        h2h:
+          type: array
+          items: { $ref: "#/components/schemas/MatchRecord" }
+        unavailableMetrics:
+          type: array
+          items: { type: string }
+    PredictionInput:
+      type: object
+      required: [homeTeam, awayTeam]
+      properties:
+        homeTeam: { type: string, minLength: 1 }
+        awayTeam: { type: string, minLength: 1 }
+    MarketPrediction:
+      type: object
+      required: [market, selection, probability, confidence, matchesUsed, evidence, factors, limitations]
+      properties:
+        market: { type: string }
+        selection: { type: string }
+        probability: { type: number, minimum: 0, maximum: 1 }
+        confidence: { type: string }
+        matchesUsed: { type: integer }
+        evidence:
+          type: array
+          items: { type: string }
+        factors:
+          type: array
+          items: { type: string }
+        limitations:
+          type: array
+          items: { type: string }
+    PredictionReport:
+      type: object
+      required: [homeTeam, awayTeam, generatedAt, dataSource, matchesUsed, expectedHomeGoals, expectedAwayGoals, countProjections, markets, goalGrid, cornerDistribution, unavailableMetrics, modelNotes]
+      properties:
+        homeTeam: { type: string }
+        awayTeam: { type: string }
+        generatedAt: { type: string, format: date-time }
+        dataSource: { type: string }
+        matchesUsed: { type: integer }
+        expectedHomeGoals: { type: number }
+        expectedAwayGoals: { type: number }
+        countProjections:
+          type: object
+          required: [expectedCards, expectedShots, expectedHomeCorners, expectedAwayCorners, cornerModel, expectedHalfTimeHomeGoals, expectedHalfTimeAwayGoals]
+          properties:
+            expectedCards: { type: ["number", "null"] }
+            expectedShots: { type: ["number", "null"] }
+            expectedHomeCorners: { type: ["number", "null"] }
+            expectedAwayCorners: { type: ["number", "null"] }
+            cornerModel: { type: string }
+            expectedHalfTimeHomeGoals: { type: ["number", "null"] }
+            expectedHalfTimeAwayGoals: { type: ["number", "null"] }
+        markets:
+          type: array
+          items: { $ref: "#/components/schemas/MarketPrediction" }
+        goalGrid:
+          type: array
+          items:
+            type: array
+            items: { type: number }
+        cornerDistribution:
+          type: array
+          items:
+            type: object
+            required: [totalCorners, probability]
+            properties:
+              totalCorners: { type: integer }
+              probability: { type: number }
+        unavailableMetrics:
+          type: array
+          items: { type: string }
+        modelNotes:
+          type: array
+          items: { type: string }
+    SavedPrediction:
+      type: object
+      required: [id, homeTeam, awayTeam, createdAt, markets, matchedResult]
+      properties:
+        id: { type: integer }
+        homeTeam: { type: string }
+        awayTeam: { type: string }
+        createdAt: { type: string, format: date-time }
+        markets:
+          type: array
+          items: { $ref: "#/components/schemas/MarketPrediction" }
+        matchedResult:
+          type: ["object", "null"]
+          properties:
+            date: { type: string, format: date }
+            homeGoals: { type: integer }
+            awayGoals: { type: integer }
+            source: { type: string }
+    PredictionHistoryResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/SavedPrediction" }
+    CalibrationBin:
+      type: object
+      required: [range, predicted, observed, count]
+      properties:
+        range: { type: string }
+        predicted: { type: number }
+        observed: { type: number }
+        count: { type: integer }
+    BacktestMetric:
+      type: object
+      required: [market, brierScore, logLoss, sampleSize, calibration]
+      properties:
+        market: { type: string }
+        brierScore: { type: ["number", "null"] }
+        logLoss: { type: ["number", "null"] }
+        sampleSize: { type: integer }
+        calibration:
+          type: array
+          items: { $ref: "#/components/schemas/CalibrationBin" }
+    BacktestResponse:
+      type: object
+      required: [method, dataSource, evaluatedMatches, metrics, note]
+      properties:
+        method: { type: string }
+        dataSource: { type: string }
+        evaluatedMatches: { type: integer }
+        metrics:
+          type: array
+          items: { $ref: "#/components/schemas/BacktestMetric" }
+        note: { type: string }
+    SeasonImport:
+      type: object
+      required: [season, status, imported, updatedAt, error]
+      properties:
+        season: { type: string }
+        status: { type: string }
+        imported: { type: integer }
+        updatedAt: { type: ["string", "null"], format: date-time }
+        error: { type: ["string", "null"] }
+    RefreshResponse:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items: { $ref: "#/components/schemas/SeasonImport" }
+

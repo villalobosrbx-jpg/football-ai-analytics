@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Football AI Analytics"
+description = "Una aplicación analítica en español para explorar datos reales de la Premier League, comparar equipos y revisar predicciones con fuentes, límites y resultados verificables."
+version = "1.0.0"
+id = "artifacts/football-ai-analytics"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 21238
+
+[services.development]
+run = "pnpm --filter @workspace/football-ai-analytics run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/football-ai-analytics", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/football-ai-analytics/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "21238"
+BASE_PATH = "/"
